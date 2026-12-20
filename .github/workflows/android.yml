@@ -33,7 +33,10 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+      # 기본 패키지 목록의 'tools'가 SDK에서 사라져 실패하므로 platform-tools만 설치합니다.
       - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
 
       - name: 웹 빌드
         env:
@@ -63,6 +66,9 @@ jobs:
         working-directory: android
         run: |
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          # 서명 키와 비밀번호가 맞는지 먼저 확인합니다. SHA1이 Firebase에 등록한 값과 같아야 합니다.
+          keytool -J-Duser.language=en -list -v -keystore "$RUNNER_TEMP/upload.jks" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" | grep -E 'SHA1:' \
+            || { echo "서명 키를 열 수 없습니다. UPLOAD_KEYSTORE_BASE64, UPLOAD_KEYSTORE_PASSWORD, UPLOAD_KEY_ALIAS Secret을 확인해 주세요."; exit 1; }
           sed -i "s/versionCode [0-9]*/versionCode ${{ inputs.versionCode }}/; s/versionName \"[^\"]*\"/versionName \"${{ inputs.versionName }}\"/" app/build.gradle
           chmod +x gradlew
           ./gradlew bundleRelease \
