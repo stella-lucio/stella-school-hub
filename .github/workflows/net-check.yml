@@ -1,0 +1,12 @@
+name: 네트워크 점검 (임시)
+on: workflow_dispatch
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - run: |
+          curl -s https://ipinfo.io/country || true
+          for u in "https://open.neis.go.kr/hub/schoolInfo?Type=json&pSize=1" "https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/getVilageFcst" "https://apis.data.go.kr/B552584/ArpltnInforInqireSvc/getMsrstnAcctoRltmMesureDnsty"; do
+            echo "== $u"; curl -s -o /dev/null -m 20 -w "http=%{http_code} connect=%{time_connect}s\n" "$u" || echo "curl failed: $?"
+          done
