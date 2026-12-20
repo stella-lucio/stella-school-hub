@@ -3,25 +3,17 @@ on: workflow_dispatch
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 5
     env:
-      NEIS_KEY: ${{ secrets.NEIS_KEY }}
       DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
     steps:
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
       - run: |
           D=$(TZ=Asia/Seoul date +%Y%m%d)
-          N="https://open.neis.go.kr/hub/mealServiceDietInfo?KEY=$NEIS_KEY&Type=json&pIndex=1&pSize=1000&ATPT_OFCDC_SC_CODE=J10&SD_SCHUL_CODE=7751118&MLSV_FROM_YMD=20261213&MLSV_TO_YMD=20270203"
-          W="https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/getVilageFcst?serviceKey=$DATA_GO_KR_KEY&pageNo=1&numOfRows=1000&dataType=JSON&base_date=$D&base_time=2000&nx=62&ny=121"
-          echo "== curl neis plain";  curl -s -o /tmp/a -m 30 -w "http=%{http_code} size=%{size_download}\n" "$N"; head -c 120 /tmp/a; echo
-          echo "== curl neis accept"; curl -s -o /tmp/a -m 30 -H 'accept: application/json' -w "http=%{http_code} size=%{size_download}\n" "$N"; head -c 120 /tmp/a; echo
-          echo "== curl kma";         curl -s -o /tmp/a -m 30 -w "http=%{http_code} size=%{size_download}\n" "$W"; head -c 120 /tmp/a; echo
-          cat > /tmp/t.mjs <<'JS'
-          for (const [label, url, h] of [['neis plain', process.argv[2], {}], ['neis accept', process.argv[2], { accept: 'application/json' }], ['kma', process.argv[3], {}]]) {
-            try { const r = await fetch(url, { headers: h }); const t = await r.text(); console.log(`== node ${label} http=${r.status} ${t.slice(0, 100).replace(/\s+/g, ' ')}`); }
-            catch (e) { console.log(`== node ${label} ERROR ${e.message} | cause: ${e.cause?.code || ''} ${e.cause?.message || ''}`); }
-          }
-          JS
-          node /tmp/t.mjs "$N" "$W"
+          Q="pageNo=1&numOfRows=10&dataType=JSON&base_date=$D&base_time=2000&nx=62&ny=121"
+          A="returnType=json&numOfRows=1&pageNo=1&stationName=%EC%88%98%EC%A7%80&dataTerm=DAILY&ver=1.0"
+          t() { echo "== $1"; curl -s -o /tmp/a -m 40 -w "http=%{http_code} size=%{size_download} time=%{time_total}\n" "$2" || echo "curl exit $?"; head -c 150 /tmp/a 2>/dev/null; echo; }
+          t "kma https" "https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/getVilageFcst?serviceKey=$DATA_GO_KR_KEY&$Q"
+          t "kma http"  "http://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/getVilageFcst?serviceKey=$DATA_GO_KR_KEY&$Q"
+          t "kma ultra-short" "https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/getUltraSrtNcst?serviceKey=$DATA_GO_KR_KEY&pageNo=1&numOfRows=10&dataType=JSON&base_date=$D&base_time=0600&nx=62&ny=121"
+          t "air https" "https://apis.data.go.kr/B552584/ArpltnInforInqireSvc/getMsrstnAcctoRltmMesureDnsty?serviceKey=$DATA_GO_KR_KEY&$A"
+          t "kma apihub" "https://apihub.kma.go.kr/"
