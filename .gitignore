@@ -12,3 +12,4 @@ android/build/
 *.jks
 service-account*.json
 .DS_Store
+secrets/
