@@ -13,6 +13,8 @@
 //   node collect.mjs weather   날씨·미세먼지 (등하교 시간대 매시)
 //   node collect.mjs all
 
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { initializeApp, cert } from 'firebase-admin/app';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { addDays, mondayOf, toYmd } from '../shared/date.js';
@@ -29,13 +31,29 @@ function env(name) {
   return v;
 }
 
+const run = promisify(execFile);
+
+/**
+ * URL 내용을 받습니다. Node fetch가 연결 단계에서 실패하면 curl로 다시 시도합니다.
+ * (GitHub 서버에서 apis.data.go.kr로의 연결이 Node fetch에서만 시간 초과되는 경우가 있습니다.)
+ * NEIS는 accept 헤더를 붙이면 HTTP 500을 돌려주므로 헤더를 붙이지 않습니다.
+ */
+async function download(url) {
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(25000) });
+    return { status: res.status, text: await res.text() };
+  } catch (err) {
+    const { stdout } = await run('curl', ['-sS', '-m', '40', '--retry', '2', '-w', '\n%{http_code}', url], { maxBuffer: 20 * 1024 * 1024 });
+    const cut = stdout.lastIndexOf('\n');
+    return { status: Number(stdout.slice(cut + 1)), text: stdout.slice(0, cut) };
+  }
+}
+
 async function getJson(url, label) {
   for (let attempt = 1; attempt <= 3; attempt += 1) {
     try {
-      // NEIS는 accept 헤더를 붙이면 HTTP 500을 돌려줍니다. 헤더 없이 요청합니다.
-      const res = await fetch(url, { signal: AbortSignal.timeout(25000) });
-      const text = await res.text();
-      if (!res.ok) throw new Error(`${label} HTTP ${res.status}: ${text.slice(0, 200)}`);
+      const { status, text } = await download(url);
+      if (status < 200 || status >= 300) throw new Error(`${label} HTTP ${status}: ${text.slice(0, 200)}`);
       try {
         return JSON.parse(text);
       } catch {
