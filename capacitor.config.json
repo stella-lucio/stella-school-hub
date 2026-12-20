@@ -1,0 +1,20 @@
+{
+  "appId": "com.stellafamily.schoolhub",
+  "appName": "학교생활 허브",
+  "webDir": "dist",
+  "android": {
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "FirebaseAuthentication": {
+      "skipNativeAuth": true,
+      "providers": ["google.com"]
+    },
+    "LocalNotifications": {
+      "iconColor": "#2F6FED"
+    },
+    "CapacitorShareTarget": {
+      "cleanupSharedFiles": true
+    }
+  }
+}

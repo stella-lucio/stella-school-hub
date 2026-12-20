@@ -1,0 +1,17 @@
+{
+  "name": "school-hub-collector",
+  "private": true,
+  "type": "module",
+  "description": "GitHub Actions에서 급식·학사일정·시간표·날씨·미세먼지를 모아 Firestore에 저장합니다.",
+  "scripts": {
+    "school": "node collect.mjs school",
+    "weather": "node collect.mjs weather",
+    "find-school": "node find-school.mjs"
+  },
+  "dependencies": {
+    "firebase-admin": "^14.7.0"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

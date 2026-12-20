@@ -1,0 +1,67 @@
+rules_version = '2';
+
+// 우리 가족 전용 규칙
+// families/{familyId}.members = { 'dad@gmail.com': { role: 'parent', name: '아빠' }, ... }
+// - 부모(parent): 모든 데이터 읽기·쓰기
+// - 아이(child): 공공 데이터·활동·준비물·학교 일정 메모 읽기, 준비물 체크만 쓰기
+// - 그 밖의 계정: 아무것도 못 봄
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+    function member(familyId) {
+      return get(/databases/$(database)/documents/families/$(familyId)).data.members[request.auth.token.email];
+    }
+    function isMember(familyId) {
+      return signedIn()
+        && request.auth.token.email in get(/databases/$(database)/documents/families/$(familyId)).data.members;
+    }
+    function isParent(familyId) {
+      return isMember(familyId) && member(familyId).role == 'parent';
+    }
+
+    match /families/{familyId} {
+      allow read: if isMember(familyId);
+      // 가족 문서(구성원·설정)는 부모만 수정. 처음 만들 때는 콘솔에서 만듭니다(가이드 참고).
+      allow update: if isParent(familyId);
+
+      // 공공 데이터: 수집기(서비스 계정)만 쓰고 가족은 읽기만
+      match /feeds/{feedId} {
+        allow read: if isMember(familyId);
+      }
+
+      // 방과후·학원
+      match /activities/{id} {
+        allow read: if isMember(familyId);
+        allow write: if isParent(familyId);
+      }
+
+      // 날짜별 준비물: 아이는 checked 필드만 바꿀 수 있음
+      match /supplies/{ymd} {
+        allow read: if isMember(familyId);
+        allow write: if isParent(familyId);
+        allow update: if isMember(familyId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['checked', 'updatedAt']);
+        allow create: if isMember(familyId)
+          && request.resource.data.keys().hasOnly(['checked', 'items', 'updatedAt'])
+          && request.resource.data.items.size() == 0;
+      }
+
+      // 학교 일정 메모
+      match /calendarNotes/{ymd} {
+        allow read: if isMember(familyId);
+        allow write: if isParent(familyId);
+      }
+
+      // 부모 전용: 마감함, 사진 분석 기록
+      match /deadlines/{id} {
+        allow read, write: if isParent(familyId);
+      }
+      match /inbox/{id} {
+        allow read, write: if isParent(familyId);
+      }
+    }
+  }
+}

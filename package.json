@@ -1,0 +1,30 @@
+{
+  "name": "school-hub",
+  "version": "0.1.0",
+  "description": "서윤이 학교생활 허브 — 우리 가족 전용 안드로이드 앱",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "android:add": "npx cap add android && node scripts/patch-android.mjs",
+    "android:sync": "vite build && npx cap sync android",
+    "demo": "vite --mode demo"
+  },
+  "dependencies": {
+    "@capacitor-firebase/app-check": "^9.0.0",
+    "@capacitor-firebase/authentication": "^9.0.0",
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/local-notifications": "^9.0.1",
+    "@capgo/capacitor-share-target": "^9.0.0",
+    "firebase": "^13.5.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.0",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  },
+  "type": "module",
+  "private": true
+}
