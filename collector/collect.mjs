@@ -32,7 +32,8 @@ function env(name) {
 async function getJson(url, label) {
   for (let attempt = 1; attempt <= 3; attempt += 1) {
     try {
-      const res = await fetch(url, { headers: { accept: 'application/json' } });
+      // NEIS는 accept 헤더를 붙이면 HTTP 500을 돌려줍니다. 헤더 없이 요청합니다.
+      const res = await fetch(url, { signal: AbortSignal.timeout(25000) });
       const text = await res.text();
       if (!res.ok) throw new Error(`${label} HTTP ${res.status}: ${text.slice(0, 200)}`);
       try {
@@ -42,7 +43,10 @@ async function getJson(url, label) {
         throw new Error(`${label} JSON 아님: ${text.slice(0, 200)}`);
       }
     } catch (err) {
-      if (attempt === 3) throw err;
+      if (attempt === 3) {
+        const cause = err.cause ? ` (${err.cause.code || err.cause.name || ''} ${err.cause.message || ''})` : '';
+        throw new Error(`${err.message}${cause}`);
+      }
       await new Promise((r) => setTimeout(r, 2000 * attempt));
     }
   }
@@ -107,14 +111,21 @@ async function collectWeather(settings) {
   const out = {};
   if (w.nx && w.ny) {
     const { baseDate, baseTime } = latestBaseTime();
-    const qs = new URLSearchParams({
-      serviceKey: key, pageNo: '1', numOfRows: '1000', dataType: 'JSON',
-      base_date: baseDate, base_time: baseTime, nx: String(w.nx), ny: String(w.ny),
-    });
-    const json = await getJson(`${KMA_URL}?${qs}`, '기상청 단기예보');
-    const header = json?.response?.header;
-    if (header && header.resultCode !== '00') throw new Error(`기상청 오류 ${header.resultCode} ${header.resultMsg}`);
-    const items = json?.response?.body?.items?.item || [];
+    // 한 번에 1000건을 받으면 응답이 멈추는 경우가 있어 300건씩 나눠 받습니다.
+    const PAGE = 300;
+    const items = [];
+    for (let page = 1; page <= 6; page += 1) {
+      const qs = new URLSearchParams({
+        serviceKey: key, pageNo: String(page), numOfRows: String(PAGE), dataType: 'JSON',
+        base_date: baseDate, base_time: baseTime, nx: String(w.nx), ny: String(w.ny),
+      });
+      const json = await getJson(`${KMA_URL}?${qs}`, '기상청 단기예보');
+      const header = json?.response?.header;
+      if (header && header.resultCode !== '00') throw new Error(`기상청 오류 ${header.resultCode} ${header.resultMsg}`);
+      const body = json?.response?.body || {};
+      items.push(...(body.items?.item || []));
+      if (items.length >= Number(body.totalCount || 0)) break;
+    }
     out.days = parseForecast(items);
     out.base = `${baseDate} ${baseTime}`;
     console.log(`날씨 ${Object.keys(out.days).length}일 (${out.base} 발표)`);
@@ -122,13 +133,19 @@ async function collectWeather(settings) {
     console.log('날씨 격자 좌표가 없어 날씨를 건너뜁니다.');
   }
   if (w.airStation) {
-    const qs = new URLSearchParams({
-      serviceKey: key, returnType: 'json', numOfRows: '1', pageNo: '1',
-      stationName: w.airStation, dataTerm: 'DAILY', ver: '1.0',
-    });
-    const json = await getJson(`${AIR_URL}?${qs}`, '에어코리아');
-    out.air = parseAir(json?.response?.body?.items || []);
-    console.log(`미세먼지 ${out.air ? `${out.air.pm10Grade} (${out.air.time})` : '정보 없음'}`);
+    // 미세먼지가 실패해도 날씨 예보는 저장되도록 따로 처리합니다.
+    try {
+      const qs = new URLSearchParams({
+        serviceKey: key, returnType: 'json', numOfRows: '1', pageNo: '1',
+        stationName: w.airStation, dataTerm: 'DAILY', ver: '1.0',
+      });
+      const json = await getJson(`${AIR_URL}?${qs}`, '에어코리아');
+      out.air = parseAir(json?.response?.body?.items || []);
+      console.log(`미세먼지 ${out.air ? `${out.air.pm10Grade} (${out.air.time})` : '정보 없음'}`);
+    } catch (err) {
+      out.airError = err.message.slice(0, 200);
+      console.error('미세먼지 수집 실패:', out.airError);
+    }
   }
   return out;
 }
@@ -164,7 +181,9 @@ async function main() {
   if (mode === 'weather' || mode === 'all') {
     try {
       const w = await collectWeather(settings);
-      if (w.days || w.air) await feeds.doc('weather').set({ ...w, ...stamp }, { merge: true });
+      const { airError, ...data } = w;
+      if (data.days || data.air) await feeds.doc('weather').set({ ...data, ...stamp }, { merge: true });
+      if (airError) failed = true;
     } catch (err) {
       failed = true;
       console.error('날씨 수집 실패:', err.message);
