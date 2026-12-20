@@ -135,11 +135,16 @@ async function collectWeather(settings) {
 
 async function main() {
   const mode = process.argv[2] || 'all';
-  initializeApp({ credential: cert(JSON.parse(env('FIREBASE_SERVICE_ACCOUNT'))) });
+  const account = JSON.parse(env('FIREBASE_SERVICE_ACCOUNT').trim());
+  initializeApp({ credential: cert(account) });
   const db = getFirestore();
-  const familyRef = db.collection('families').doc(env('FAMILY_ID'));
+  const familyId = env('FAMILY_ID').trim();
+  console.log(`Firebase 프로젝트: ${account.project_id} / 가족 문서: families/${familyId} (${familyId.length}자)`);
+  const familyRef = db.collection('families').doc(familyId);
   const family = await familyRef.get();
-  if (!family.exists) throw new Error('families 문서가 없습니다. 앱에서 먼저 가족을 만들어 주세요.');
+  if (!family.exists) {
+    throw new Error(`families/${familyId} 문서가 ${account.project_id} 프로젝트에 없습니다. FAMILY_ID와 서비스 계정 키의 프로젝트를 확인해 주세요.`);
+  }
   const settings = family.data().settings || {};
   const feeds = familyRef.collection('feeds');
   const stamp = { updatedAt: FieldValue.serverTimestamp() };
