@@ -85,6 +85,24 @@ function demoData() {
       { id: 'd4', title: '우유 급식 신청', due: addDays(base, -2), done: true, sourceApp: '하이클래스' },
     ],
     calendarNotes: { [addDays(mon, 11)]: '도시락, 돗자리, 물병 챙기기' },
+    suggestions: [
+      {
+        id: 'n_demo1', kind: 'notice', app: '하이클래스', sourceApp: '하이클래스', status: 'pending',
+        noticeTitle: '[2학년 3반] 알림장', noticeText: '내일 미술 시간에 사용할 색종이와 풀을 준비해 주세요. 체험학습 동의서는 금요일까지 회신 바랍니다.',
+        receivedYmd: base, receivedAt: Date.now() - 3600e3,
+        summary: '미술 준비물(색종이·풀)과 체험학습 동의서 회신 안내',
+        deadlines: [{ title: '체험학습 동의서 회신', due: addDays(base, 4) }],
+        supplies: [{ name: '색종이', date: addDays(base, 1) }, { name: '풀', date: addDays(base, 1) }],
+      },
+      {
+        id: 'n_demo2', kind: 'notice', app: 'e알리미', sourceApp: 'e알리미', status: 'pending',
+        noticeTitle: '토월초등학교', noticeText: '2027학년도 1학기 방과후학교 수강 신청을 3월 2일까지 받습니다.',
+        receivedYmd: base, receivedAt: Date.now() - 7200e3,
+        summary: '1학기 방과후학교 수강 신청 안내',
+        deadlines: [{ title: '1학기 방과후학교 수강 신청', due: addDays(base, 6) }],
+        supplies: [],
+      },
+    ],
     feeds: {
       meals,
       calendar,
@@ -172,6 +190,14 @@ export function createDemoStore() {
       const notes = { ...state.calendarNotes };
       if (text.trim()) notes[ymd] = text.trim(); else delete notes[ymd];
       state.calendarNotes = notes;
+      return done();
+    },
+    saveSuggestion(sid, data) {
+      if (!state.suggestions.some((x) => x.id === sid)) state.suggestions = [{ id: sid, ...data }, ...state.suggestions];
+      return done();
+    },
+    setSuggestionStatus(sid, status) {
+      state.suggestions = state.suggestions.map((x) => (x.id === sid ? { ...x, status } : x));
       return done();
     },
     logInbox() { return Promise.resolve(); },

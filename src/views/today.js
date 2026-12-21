@@ -58,6 +58,7 @@ export function renderToday(root, { store }) {
   const supplyPct = day.supplies.length ? Math.round((checked / day.supplies.length) * 100) : 0;
   const scheduleCount = day.activities.length + day.family.length + (day.dismissal ? 1 : 0);
   const tips = tipsFor(day);
+  const pendingCount = (state.suggestions || []).filter((x) => x.status === 'pending').length;
 
   const status = day.schoolDay
     ? '<span class="hero-pill">🏫 등교일</span>'
@@ -98,6 +99,9 @@ export function renderToday(root, { store }) {
         <span class="stat-label">오늘 일정</span>
       </a>
     </section>
+
+    ${pendingCount ? `<a class="today-banner" href="#/deadlines"><span aria-hidden="true">🔔</span>
+      <span>학교 앱 알림에서 챙길 일 <b>${pendingCount}건</b>을 찾았어요</span><span>확인 →</span></a>` : ''}
 
     ${day.overdue.length ? `<section class="card alert"><h3 class="sec-title">🚨 지난 마감 ${day.overdue.length}건</h3>
       <ul class="deadlines">${day.overdue.map((d) => deadlineRowHtml({ ...d, dday: diffDays(ymd, d.due) })).join('')}</ul>

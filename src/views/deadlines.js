@@ -20,10 +20,17 @@ export function renderDeadlines(root, { store }) {
       ${d.link ? `<a class="icon-btn" href="${esc(d.link)}" target="_blank" rel="noopener" aria-label="원문 열기">↗</a>` : ''}
     </li>`;
 
+  const pending = (store.state.suggestions || []).filter((x) => x.status === 'pending');
+
   root.innerHTML = `
+    ${pending.length ? `<section class="card suggest-card">
+      <h3 class="sec-title"><span class="sec-icon" aria-hidden="true">🔔</span>학교 앱 알림에서 찾았어요 <span class="count-badge">${pending.length}</span></h3>
+      <p class="muted small">맞는 항목만 남기고 <b>등록</b>을 누르세요. 마감은 마감함에, 준비물은 그 날짜 준비물에 들어가요.</p>
+      ${pending.map(suggestionHtml).join('')}
+    </section>` : ''}
     <section class="card">
       <div class="row-between"><h3>마감함</h3><button class="btn primary" data-new>+ 추가</button></div>
-      <p class="muted small">통신문 회신·방과후 신청·체험학습 서류를 마감 순서로 모아요. 사진으로 등록하면 자동으로 들어와요.</p>
+      <p class="muted small">통신문 회신·방과후 신청·체험학습 서류를 마감 순서로 모아요. 사진, 학교 앱 알림, 가족 캘린더(마감·제출·신청 등)에서 자동으로 들어와요.</p>
     </section>
     <section class="card">
       ${open.length ? `<ul class="deadlines editable">${open.map(row).join('')}</ul>` : '<p class="muted">남은 마감이 없어요. 🎉</p>'}
@@ -31,6 +38,29 @@ export function renderDeadlines(root, { store }) {
     ${done.length ? `<details class="card"><summary>완료 ${done.length}건</summary><ul class="deadlines editable">${done.map(row).join('')}</ul></details>` : ''}
     <a class="fab" href="#/add" aria-label="사진으로 등록">📷<span>사진으로 등록</span></a>
   `;
+
+  root.querySelectorAll('[data-suggest]').forEach((form) => {
+    const sug = pending.find((x) => x.id === form.dataset.suggest);
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const picked = new FormData(form);
+      busy(e.submitter, async () => {
+        const dls = sug.deadlines.filter((_, i) => picked.has(`d${i}`));
+        const sps = sug.supplies.filter((_, i) => picked.has(`s${i}`));
+        for (const d of dls) {
+          await store.saveDeadline({ title: d.title, due: d.due, sourceApp: sug.sourceApp, link: '', auto: 'notice', fromSuggestion: sug.id });
+        }
+        const byDate = {};
+        for (const sp of sps) (byDate[sp.date] ||= []).push(sp.name);
+        for (const [ymd, names] of Object.entries(byDate)) await store.addSupplies(ymd, names, sug.sourceApp);
+        await store.setSuggestionStatus(sug.id, 'accepted');
+        toast(`등록했어요. 마감 ${dls.length}건 · 준비물 ${sps.length}개`);
+      });
+    });
+    form.querySelector('[data-dismiss]').addEventListener('click', (e) => {
+      busy(e.currentTarget, () => store.setSuggestionStatus(sug.id, 'dismissed'));
+    });
+  });
 
   root.querySelectorAll('[data-done]').forEach((el) => el.addEventListener('change', () => {
     busy(null, () => store.setDeadlineDone(el.dataset.done, el.checked));
@@ -63,6 +93,7 @@ export function editDeadline(store, d) {
       busy(e.submitter, async () => {
         await store.saveDeadline({
           ...(d || {}),
+          ...(d?.auto ? { edited: true } : {}),
           title: String(f.get('title')).trim(),
           due: dashToYmd(String(f.get('due') || '')),
           sourceApp: String(f.get('sourceApp') || ''),
@@ -82,4 +113,22 @@ export function editDeadline(store, d) {
       });
     });
   });
+}
+
+function suggestionHtml(sug) {
+  const dl = sug.deadlines.map((d, i) => `
+    <label class="sg-item"><input type="checkbox" name="d${i}" checked>
+      <span class="sg-kind dl">마감</span><span class="sg-text">${esc(d.title)}</span>
+      <span class="muted small">${d.due ? esc(formatKo(d.due)) : '날짜 없음'}</span></label>`).join('');
+  const sp = sug.supplies.map((x, i) => `
+    <label class="sg-item"><input type="checkbox" name="s${i}" checked>
+      <span class="sg-kind sp">준비물</span><span class="sg-text">${esc(x.name)}</span>
+      <span class="muted small">${esc(formatKo(x.date))}</span></label>`).join('');
+  return `<form class="suggest" data-suggest="${esc(sug.id)}">
+    <div class="sg-head"><span class="sg-app">${esc(sug.app)}</span><span class="muted small">${sug.receivedYmd ? esc(formatKo(sug.receivedYmd)) : ''}</span></div>
+    <p class="sg-summary">${esc(sug.summary || sug.noticeTitle)}</p>
+    <details class="sg-orig"><summary>알림 원문</summary><p>${esc(sug.noticeText)}</p></details>
+    <div class="sg-items">${dl}${sp}</div>
+    <div class="sg-actions"><button type="button" class="btn small ghost" data-dismiss>무시</button><button class="btn small primary" type="submit">등록</button></div>
+  </form>`;
 }

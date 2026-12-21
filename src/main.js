@@ -2,7 +2,8 @@ import './styles.css';
 import { CHILD_NAME, DEMO, FAMILY_ID } from './config.js';
 import { createDemoStore } from './store/demo.js';
 import { closeTopLayer, confirmBox, esc, toast } from './ui/dom.js';
-import { initBackButton } from './services/back.js';
+import { initAppResume, initBackButton } from './services/back.js';
+import { syncNotices } from './services/notices.js';
 import { initNotifications, rescheduleAll } from './services/notify.js';
 import { initShareTarget } from './services/share.js';
 import { renderToday } from './views/today.js';
@@ -141,9 +142,15 @@ async function startReal() {
     }
     screen('<p class="muted">불러오는 중…</p>');
     store = createFirestoreStore(db, user);
+    let noticeChecked = false;
     store.onChange(() => {
       onDataChange();
       rescheduleAll(store.state).catch((err) => console.warn('알림 예약 실패', err));
+      // 처음 데이터가 들어오면 모아 둔 학교 앱 알림을 한 번 분석합니다.
+      if (!noticeChecked && store.state.ready && store.state.me?.role === 'parent') {
+        noticeChecked = true;
+        setTimeout(() => runNoticeSync(), 1500);
+      }
     });
     store.start({
       onDenied: (reason) => {
@@ -167,6 +174,15 @@ function startDemo() {
 }
 
 window.addEventListener('hashchange', render);
+
+async function runNoticeSync() {
+  if (!store || store.demo || store.state.me?.role !== 'parent') return;
+  const r = await syncNotices(store);
+  if (r.added) toast(`학교 앱 알림에서 챙길 일 ${r.added}건을 찾았어요.`);
+}
+
+// 앱으로 돌아올 때마다 새로 온 학교 앱 알림을 확인합니다.
+initAppResume(() => runNoticeSync());
 
 // 안드로이드 뒤로 가기: 열린 창 닫기 → 이전 화면 → 첫 화면이면 종료 확인
 initBackButton(async ({ canGoBack, exit }) => {

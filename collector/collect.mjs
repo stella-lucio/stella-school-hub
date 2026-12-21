@@ -21,6 +21,7 @@ import { addDays, mondayOf, toYmd } from '../shared/date.js';
 import { neisRows, parseCalendar, parseMeals, parseTimetable } from '../shared/neis.js';
 import { latestBaseTime, parseAir, parseForecast } from '../shared/weather.js';
 import { parseFamilyCalendar, parseSources } from './family-calendar.mjs';
+import { calendarDeadlines } from './auto-deadlines.mjs';
 
 const NEIS_BASE = 'https://open.neis.go.kr/hub';
 const KMA_URL = 'https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/getVilageFcst';
@@ -194,6 +195,33 @@ async function collectFamilyCalendar() {
   return { days, sources: labels };
 }
 
+/**
+ * 가족 캘린더에서 '마감·제출·신청·회신' 같은 일정을 마감함에 자동으로 넣습니다.
+ * - 이미 있는 항목은 건드리지 않습니다(완료·삭제 표시 유지).
+ * - 캘린더에서 사라진 일정은, 아직 안 끝났고 사람이 고치지 않은 경우에만 지웁니다.
+ */
+async function syncCalendarDeadlines(familyRef, days) {
+  const today = toYmd();
+  const wanted = calendarDeadlines(days, { from: today, to: addDays(today, 60) });
+  const col = familyRef.collection('deadlines');
+  const existing = await col.where('auto', '==', 'calendar').get();
+  const have = new Map(existing.docs.map((d) => [d.id, d.data()]));
+  let added = 0;
+  let removed = 0;
+  for (const { id, ...d } of wanted) {
+    if (have.has(id)) continue;
+    await col.doc(id).set({ ...d, done: false, auto: 'calendar', createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
+    added += 1;
+  }
+  const wantedIds = new Set(wanted.map((d) => d.id));
+  for (const [id, d] of have) {
+    if (wantedIds.has(id) || d.done || d.dismissed || d.edited || (d.due && d.due < today)) continue;
+    await col.doc(id).delete();
+    removed += 1;
+  }
+  console.log(`캘린더 마감 자동 등록: 후보 ${wanted.length}건, 새로 ${added}건, 정리 ${removed}건`);
+}
+
 async function main() {
   const mode = process.argv[2] || 'all';
   const account = JSON.parse(env('FIREBASE_SERVICE_ACCOUNT').trim());
@@ -236,7 +264,10 @@ async function main() {
   // 가족 캘린더는 매 수집마다 함께 갱신합니다(설정한 경우만).
   try {
     const fc = await collectFamilyCalendar();
-    if (fc) await feeds.doc('familyCalendar').set({ ...fc, ...stamp });
+    if (fc) {
+      await feeds.doc('familyCalendar').set({ ...fc, ...stamp });
+      await syncCalendarDeadlines(familyRef, fc.days);
+    }
   } catch (err) {
     failed = true;
     console.error('가족 캘린더 수집 실패:', err.message);

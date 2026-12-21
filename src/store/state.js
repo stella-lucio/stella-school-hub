@@ -8,6 +8,7 @@ export function createState() {
     activities: [],
     supplies: {},
     deadlines: [],
+    suggestions: [], // 학교 앱 알림에서 찾은 마감·준비물 후보 (부모 전용)
     calendarNotes: {},
     feeds: {},
   };

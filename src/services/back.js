@@ -12,3 +12,10 @@ export async function initBackButton(handler) {
     handler({ canGoBack, exit: () => App.exitApp() });
   });
 }
+
+/** 앱이 다시 앞으로 올 때 호출됩니다. */
+export async function initAppResume(handler) {
+  if (!Capacitor.isNativePlatform()) return;
+  const { App } = await import('@capacitor/app');
+  App.addListener('resume', () => handler());
+}

@@ -3,6 +3,7 @@ import { ALLERGENS } from '../../shared/neis.js';
 import { latLonToGrid } from '../../shared/weather.js';
 import { DEFAULT_TIMES, ensurePermission, openExactAlarmSetting, planNotifications, sendTest } from '../services/notify.js';
 import { busy, confirmBox, esc, toast } from '../ui/dom.js';
+import { noticeStatus, openNoticeSettings, syncNotices } from '../services/notices.js';
 
 export function renderSettings(root, { store, logout, rerender }) {
   const { state } = store;
@@ -43,6 +44,20 @@ export function renderSettings(root, { store, logout, rerender }) {
     </section>
 
     ${isParent ? `
+    <section class="card">
+      <h3>학교 앱 알림 읽기</h3>
+      <p class="muted small">하이클래스·e알리미·키즈콜 알림이 오면 이 폰에 잠시 모아 두었다가, 앱을 열 때 Gemini로 마감·준비물을 찾아 마감함 '확인 대기'에 넣어요. 다른 앱 알림은 읽지 않아요.</p>
+      <p class="muted small">Gemini 무료 등급은 보낸 내용을 Google이 서비스 개선에 쓸 수 있어요. 보내기 전에 아이 이름과 전화번호는 가려요.</p>
+      <p class="small" data-notice-status>상태 확인 중…</p>
+      <div class="row-between">
+        <button class="btn" data-notice-open>알림 접근 설정 열기</button>
+        <button class="btn ghost" data-notice-sync>지금 확인</button>
+      </div>
+      <details class="small"><summary>설정이 회색으로 막혀 있다면</summary>
+        <p class="muted">APK로 직접 설치한 앱은 안드로이드가 '제한된 설정'으로 막아요. <b>설정 → 애플리케이션 → 학교생활 허브 → 오른쪽 위 ⋮ → 제한된 설정 허용</b>을 누른 뒤 다시 켜 주세요. Play에서 설치하면 이 단계가 없어요.</p>
+      </details>
+    </section>
+
     <section class="card">
       <h3>학교</h3>
       <form class="form" data-school>
@@ -108,6 +123,29 @@ export function renderSettings(root, { store, logout, rerender }) {
       toast('알림 시각을 저장했어요. 휴대폰 알림이 다시 예약돼요.');
     });
   });
+
+  const noticeEl = root.querySelector('[data-notice-status]');
+  if (noticeEl) {
+    const showNotice = async () => {
+      const st = await noticeStatus();
+      noticeEl.textContent = !st.available
+        ? '안드로이드 앱에서만 쓸 수 있어요.'
+        : st.enabled ? `켜짐 · 분석 대기 알림 ${st.pending}개` : '꺼짐 · 아래 버튼으로 "학교생활 허브"를 허용해 주세요.';
+    };
+    showNotice();
+    root.querySelector('[data-notice-open]').addEventListener('click', async () => {
+      await openNoticeSettings();
+      toast('목록에서 "학교생활 허브"를 켜고 돌아오세요.');
+    });
+    root.querySelector('[data-notice-sync]').addEventListener('click', (e) => busy(e.currentTarget, async () => {
+      const r = await syncNotices(store);
+      if (r.error) toast(`분석 실패: ${r.error}`);
+      else if (r.skipped === 'disabled') toast('알림 접근이 꺼져 있어요.');
+      else if (r.skipped) toast('안드로이드 앱에서만 쓸 수 있어요.');
+      else toast(r.added ? `확인할 항목 ${r.added}건을 마감함에 넣었어요.` : '새로 찾은 항목이 없어요.');
+      await showNotice();
+    }));
+  }
 
   root.querySelector('[data-perm]').addEventListener('click', async () => {
     const r = await ensurePermission();

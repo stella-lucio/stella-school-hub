@@ -62,6 +62,10 @@ service cloud.firestore {
       match /inbox/{id} {
         allow read, write: if isParent(familyId);
       }
+      // 학교 앱 알림에서 찾은 마감·준비물 후보
+      match /suggestions/{id} {
+        allow read, write: if isParent(familyId);
+      }
     }
   }
 }
