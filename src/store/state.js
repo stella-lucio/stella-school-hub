@@ -41,6 +41,7 @@ export function toDayData(state) {
       calendar: state.feeds.calendar || {},
       timetable: state.feeds.timetable || {},
       weather: state.feeds.weather || {},
+      familyCalendar: state.feeds.familyCalendar || {},
     },
   };
 }

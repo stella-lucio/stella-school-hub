@@ -3,7 +3,7 @@ import { dashToYmd, ymdToDash } from '../../shared/date.js';
 import { SOURCE_APPS } from '../config.js';
 import { takePendingShare } from '../services/share.js';
 import { today } from '../lib/today.js';
-import { busy, esc, toast } from '../ui/dom.js';
+import { busy, confirmBox, esc, toast } from '../ui/dom.js';
 
 const MAX_SIDE = 1600;
 
@@ -94,9 +94,10 @@ async function startWith(file, stage, ctx) {
   });
   stage.querySelector('[data-undo]').addEventListener('click', () => { boxes.pop(); draw(); });
   stage.querySelector('[data-send]').addEventListener('click', async (e) => {
-    if (!boxes.length && !window.confirm('가린 부분이 없어요. 이름·반이 안 보이는 사진이면 그대로 보낼까요?')) return;
+    const sendBtn = e.currentTarget;
+    if (!boxes.length && !(await confirmBox('가린 부분이 없어요. 이름·반이 안 보이는 사진이면 그대로 보낼까요?', { ok: '그대로 보내기' }))) return;
     const blob = await new Promise((r) => canvas.toBlob(r, 'image/jpeg', 0.85));
-    analyze(blob, stage, ctx, e.target);
+    analyze(blob, stage, ctx, sendBtn);
   });
   draw();
 }

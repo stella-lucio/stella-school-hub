@@ -2,7 +2,7 @@ import { WEEKDAY_KO } from '../../shared/date.js';
 import { ALLERGENS } from '../../shared/neis.js';
 import { latLonToGrid } from '../../shared/weather.js';
 import { DEFAULT_TIMES, ensurePermission, openExactAlarmSetting, planNotifications, sendTest } from '../services/notify.js';
-import { busy, esc, toast } from '../ui/dom.js';
+import { busy, confirmBox, esc, toast } from '../ui/dom.js';
 
 export function renderSettings(root, { store, logout, rerender }) {
   const { state } = store;
@@ -114,7 +114,7 @@ export function renderSettings(root, { store, logout, rerender }) {
     const el = root.querySelector('[data-perm-status]');
     if (r.display === 'web') { el.textContent = '웹에서는 알림을 예약하지 않아요. 안드로이드 앱에서 확인하세요.'; return; }
     el.textContent = `알림 권한: ${r.display === 'granted' ? '허용' : '거부'} · 정확한 시각 알림: ${r.exact === 'granted' ? '허용' : '꺼짐'}`;
-    if (r.exact !== 'granted' && window.confirm('정확한 시각 알림이 꺼져 있어 알림이 늦게 올 수 있어요. 설정을 열까요?')) {
+    if (r.exact !== 'granted' && await confirmBox('정확한 시각 알림이 꺼져 있어 알림이 늦게 올 수 있어요. 설정을 열까요?', { ok: '설정 열기' })) {
       await openExactAlarmSetting();
     }
   });

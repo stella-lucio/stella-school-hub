@@ -20,6 +20,7 @@ import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { addDays, mondayOf, toYmd } from '../shared/date.js';
 import { neisRows, parseCalendar, parseMeals, parseTimetable } from '../shared/neis.js';
 import { latestBaseTime, parseAir, parseForecast } from '../shared/weather.js';
+import { parseFamilyCalendar, parseSources } from './family-calendar.mjs';
 
 const NEIS_BASE = 'https://open.neis.go.kr/hub';
 const KMA_URL = 'https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/getVilageFcst';
@@ -168,6 +169,31 @@ async function collectWeather(settings) {
   return out;
 }
 
+/** 가족 캘린더(iCal 비공개 주소)를 읽어 지난 7일 ~ 앞으로 120일 일정을 모읍니다. */
+async function collectFamilyCalendar() {
+  const sources = parseSources(process.env.FAMILY_CALENDARS);
+  if (!sources.length) return null;
+  const today = toYmd();
+  const range = { from: addDays(today, -7), to: addDays(today, 120) };
+  const days = {};
+  const labels = [];
+  for (const src of sources) {
+    const { status, text } = await download(src.url);
+    if (status < 200 || status >= 300 || !text.includes('BEGIN:VCALENDAR')) {
+      throw new Error(`${src.label} 캘린더를 읽지 못했습니다 (HTTP ${status}). 주소가 바뀌었는지 확인해 주세요.`);
+    }
+    const one = parseFamilyCalendar(text, { ...range, label: src.label });
+    for (const [ymd, list] of Object.entries(one)) (days[ymd] ||= []).push(...list);
+    labels.push(src.label);
+  }
+  for (const list of Object.values(days)) {
+    list.sort((a, b) => (a.allDay === b.allDay ? (a.time || '').localeCompare(b.time || '') : a.allDay ? -1 : 1));
+  }
+  const count = Object.values(days).reduce((n, l) => n + l.length, 0);
+  console.log(`가족 캘린더 ${labels.join(', ')}: 일정 ${count}건`);
+  return { days, sources: labels };
+}
+
 async function main() {
   const mode = process.argv[2] || 'all';
   const account = JSON.parse(env('FIREBASE_SERVICE_ACCOUNT').trim());
@@ -206,6 +232,14 @@ async function main() {
       failed = true;
       console.error('날씨 수집 실패:', err.message);
     }
+  }
+  // 가족 캘린더는 매 수집마다 함께 갱신합니다(설정한 경우만).
+  try {
+    const fc = await collectFamilyCalendar();
+    if (fc) await feeds.doc('familyCalendar').set({ ...fc, ...stamp });
+  } catch (err) {
+    failed = true;
+    console.error('가족 캘린더 수집 실패:', err.message);
   }
   if (failed) process.exit(1);
 }

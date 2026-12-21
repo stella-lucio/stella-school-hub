@@ -1,5 +1,5 @@
 import { WEEKDAY_KO } from '../../shared/date.js';
-import { busy, esc, sheet, toast, won } from '../ui/dom.js';
+import { busy, confirmBox, esc, sheet, toast, won } from '../ui/dom.js';
 import { KIND_LABEL } from './parts.js';
 
 export function renderActivities(root, { store }) {
@@ -89,9 +89,10 @@ function editActivity(store, a) {
         close();
       });
     });
-    body.querySelector('[data-delete]')?.addEventListener('click', (e) => {
-      if (!window.confirm(`${a.name}을(를) 삭제할까요?`)) return;
-      busy(e.target, async () => {
+    body.querySelector('[data-delete]')?.addEventListener('click', async (e) => {
+      const btn = e.currentTarget;
+      if (!(await confirmBox(`${a.name}을(를) 삭제할까요?`, { ok: '삭제', danger: true }))) return;
+      busy(btn, async () => {
         await store.deleteActivity(a.id);
         toast('삭제했어요.');
         close();

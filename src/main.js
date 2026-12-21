@@ -1,7 +1,8 @@
 import './styles.css';
 import { CHILD_NAME, DEMO, FAMILY_ID } from './config.js';
 import { createDemoStore } from './store/demo.js';
-import { esc, toast } from './ui/dom.js';
+import { closeTopLayer, confirmBox, esc, toast } from './ui/dom.js';
+import { initBackButton } from './services/back.js';
 import { initNotifications, rescheduleAll } from './services/notify.js';
 import { initShareTarget } from './services/share.js';
 import { renderToday } from './views/today.js';
@@ -30,7 +31,7 @@ const ROUTES = {
   today: { view: renderToday, title: '오늘' },
   week: { view: renderWeek, title: '주간 시간표' },
   meals: { view: renderMeals, title: '급식' },
-  calendar: { view: renderCalendar, title: '학교 일정' },
+  calendar: { view: renderCalendar, title: '학교 · 가족 일정' },
   deadlines: { view: renderDeadlines, title: '마감함', parentOnly: true },
   activities: { view: renderActivities, title: '방과후 · 학원' },
   supplies: { view: renderSupplies, title: '준비물' },
@@ -166,6 +167,22 @@ function startDemo() {
 }
 
 window.addEventListener('hashchange', render);
+
+// 안드로이드 뒤로 가기: 열린 창 닫기 → 이전 화면 → 첫 화면이면 종료 확인
+initBackButton(async ({ canGoBack, exit }) => {
+  if (closeTopLayer()) return;
+  const role = store?.state.me?.role;
+  const home = role === 'child' ? 'kid' : 'today';
+  const { path } = parseHash();
+  const signedIn = Boolean(store?.state.ready);
+  if (signedIn && path !== home && role !== 'child') {
+    if (canGoBack) history.back();
+    else navigate(`#/${home}`);
+    return;
+  }
+  const ok = await confirmBox('학교생활 허브를 종료할까요?', { title: '앱 종료', ok: '종료', cancel: '취소' });
+  if (ok) exit();
+});
 
 initNotifications((route) => navigate(route));
 initShareTarget(() => {

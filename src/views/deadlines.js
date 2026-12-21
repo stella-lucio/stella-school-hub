@@ -1,7 +1,7 @@
 import { dashToYmd, diffDays, formatKo, ymdToDash } from '../../shared/date.js';
 import { SOURCE_APPS } from '../config.js';
 import { today } from '../lib/today.js';
-import { busy, ddayLabel, esc, sheet, toast } from '../ui/dom.js';
+import { busy, confirmBox, ddayLabel, esc, sheet, toast } from '../ui/dom.js';
 
 export function renderDeadlines(root, { store }) {
   const t = today();
@@ -72,9 +72,10 @@ export function editDeadline(store, d) {
         close();
       });
     });
-    body.querySelector('[data-delete]')?.addEventListener('click', (e) => {
-      if (!window.confirm('이 마감을 삭제할까요?')) return;
-      busy(e.target, async () => {
+    body.querySelector('[data-delete]')?.addEventListener('click', async (e) => {
+      const btn = e.currentTarget;
+      if (!(await confirmBox('이 마감을 삭제할까요?', { ok: '삭제', danger: true }))) return;
+      busy(btn, async () => {
         await store.deleteDeadline(d.id);
         toast('삭제했어요.');
         close();

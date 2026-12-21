@@ -169,3 +169,16 @@ npm run dev       # .env 의 Firebase 로 개발 서버 (브라우저에서는 �
 npm test          # 단위 테스트
 npm run build     # dist/ 빌드
 ```
+
+## 가족 Google 캘린더 연동 (선택)
+
+학교 일정 화면과 오늘 화면에 가족 Google 캘린더 일정을 함께 보여 줍니다. 수집기가 매시간 iCal 주소를 읽어 Firestore `feeds/familyCalendar`에 저장합니다.
+
+1. 컴퓨터 브라우저에서 Google 캘린더 → 왼쪽 캘린더 이름의 ⋮ → **설정 및 공유**
+2. 아래쪽 **캘린더 통합 → iCal 형식의 비공개 주소**를 복사합니다.
+3. GitHub Secret `FAMILY_CALENDARS`에 한 줄에 하나씩 `이름|주소` 형식으로 넣습니다.
+   ```
+   엄마|https://calendar.google.com/calendar/ical/.../private-.../basic.ics
+   ```
+- 비공개 주소는 그 캘린더 전체를 읽을 수 있는 열쇠입니다. 대화나 메신저에 붙여 넣지 마세요. 노출되면 같은 화면에서 **재설정**하면 이전 주소는 바로 막힙니다.
+- 아이 계정도 이 일정을 볼 수 있으니, 개인 일정이 많은 캘린더보다 가족용 캘린더(예: "서윤이네")를 따로 만들어 쓰는 것을 권합니다.

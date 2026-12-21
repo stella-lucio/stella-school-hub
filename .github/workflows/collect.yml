@@ -27,8 +27,8 @@ jobs:
       run:
         working-directory: collector
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -40,6 +40,8 @@ jobs:
           FAMILY_ID: ${{ secrets.FAMILY_ID }}
           NEIS_KEY: ${{ secrets.NEIS_KEY }}
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+          # 선택: 가족 캘린더 iCal 비공개 주소. 한 줄에 하나, "엄마|https://...ics" 형식
+          FAMILY_CALENDARS: ${{ secrets.FAMILY_CALENDARS }}
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             MODE="${{ inputs.mode }}"

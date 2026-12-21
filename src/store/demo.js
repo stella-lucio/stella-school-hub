@@ -90,6 +90,15 @@ function demoData() {
       calendar,
       timetable,
       weather: { days: weatherDays, air: { time: '', pm10: 42, pm25: 21, pm10Grade: '보통', pm25Grade: '보통' } },
+      familyCalendar: {
+        [base]: [
+          { title: '치과 정기검진', allDay: false, time: '17:30', end: '18:00', place: '수지 어린이치과', cal: '엄마' },
+          { title: '엄마 회식', allDay: false, time: '19:00', cal: '엄마' },
+        ],
+        [addDays(base, 1)]: [{ title: '외할머니 생신', allDay: true, cal: '엄마' }],
+        [addDays(base, 4)]: [{ title: '수영 체험', allDay: false, time: '10:00', end: '11:30', place: '수지체육공원', cal: '엄마' }],
+        [addDays(mon, 11)]: [{ title: '현장체험학습 도시락 준비', allDay: true, cal: '엄마' }],
+      },
     },
   };
 }

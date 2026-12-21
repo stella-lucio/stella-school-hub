@@ -51,8 +51,51 @@ export function sheet(title, content, onMount) {
   return close;
 }
 
-export function confirmBox(message) {
-  return Promise.resolve(window.confirm(message));
+/**
+ * 앱 스타일 확인 창. 확인을 누르면 true, 취소·바깥 누름·뒤로 가기면 false.
+ * @param {string} message
+ * @param {{ title?: string, ok?: string, cancel?: string, danger?: boolean }} [opts]
+ */
+export function confirmBox(message, { title = '', ok = '확인', cancel = '취소', danger = false } = {}) {
+  return new Promise((resolve) => {
+    const wrap = document.createElement('div');
+    wrap.className = 'dialog-backdrop';
+    wrap.innerHTML = `
+      <div class="dialog" role="alertdialog" aria-modal="true" aria-label="${esc(title || message)}">
+        ${title ? `<h2>${esc(title)}</h2>` : ''}
+        <p>${esc(message)}</p>
+        <div class="dialog-actions">
+          <button class="btn" data-cancel>${esc(cancel)}</button>
+          <button class="btn ${danger ? 'danger-fill' : 'primary'}" data-ok>${esc(ok)}</button>
+        </div>
+      </div>`;
+    const done = (value) => {
+      wrap.remove();
+      resolve(value);
+    };
+    wrap.dismiss = () => done(false); // 뒤로 가기 버튼이 호출
+    wrap.addEventListener('click', (e) => {
+      if (e.target === wrap || e.target.closest('[data-cancel]')) done(false);
+      else if (e.target.closest('[data-ok]')) done(true);
+    });
+    document.body.append(wrap);
+    wrap.querySelector('[data-ok]').focus();
+  });
+}
+
+/** 열려 있는 확인 창이나 아래에서 올라온 시트를 닫습니다. 닫은 게 있으면 true. */
+export function closeTopLayer() {
+  const dialog = [...document.querySelectorAll('.dialog-backdrop')].pop();
+  if (dialog) {
+    dialog.dismiss?.();
+    return true;
+  }
+  const sheetEl = [...document.querySelectorAll('.sheet-backdrop')].pop();
+  if (sheetEl) {
+    sheetEl.remove();
+    return true;
+  }
+  return false;
 }
 
 /** 비동기 작업 중 버튼 잠그기 + 실패 시 토스트 */

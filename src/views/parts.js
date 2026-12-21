@@ -3,8 +3,15 @@ import { ALLERGENS } from '../../shared/neis.js';
 import { weatherEmoji, weatherLine } from '../../shared/weather.js';
 import { ddayLabel, esc } from '../ui/dom.js';
 
-export function mealHtml(meal, highlight = []) {
+export function mealHtml(meal, highlight = [], { chips = false } = {}) {
   if (!meal) return '<p class="muted">급식 정보가 없어요.</p>';
+  if (chips) {
+    const items = meal.dishes.map((d) => {
+      const hit = d.allergens.filter((a) => highlight.includes(a));
+      return `<li class="${hit.length ? 'warn' : ''}">${esc(d.name)}${hit.length ? ` <small>⚠ ${esc(hit.map((a) => ALLERGENS[a]).join('·'))}</small>` : ''}</li>`;
+    }).join('');
+    return `<ul class="meal-chips">${items}</ul>${meal.kcal ? `<p class="muted small">${esc(meal.kcal)}</p>` : ''}`;
+  }
   const items = meal.dishes.map((d) => {
     const hit = d.allergens.filter((a) => highlight.includes(a));
     const title = d.allergens.length ? d.allergens.map((a) => ALLERGENS[a]).join(', ') : '';
@@ -71,4 +78,14 @@ export function routeHtml(day) {
       <span class="route-label">${esc(r.label)}${r.kind !== 'school' ? ` <span class="badge">${KIND_LABEL[r.kind] || ''}</span>` : ''}</span>
       ${r.sub ? `<span class="route-sub muted small">${esc(r.sub)}</span>` : ''}
     </li>`).join('')}</ol>`;
+}
+
+/** 가족 캘린더 일정 목록 (Google 캘린더에서 가져옴) */
+export function familyEventsHtml(list) {
+  return `<ul class="family-events">${list.map((e) => `
+    <li>
+      <span class="fe-time">${e.allDay ? '종일' : esc(e.time)}${!e.allDay && e.end ? `<small>~${esc(e.end)}</small>` : ''}</span>
+      <span class="fe-body"><span class="fe-title">${esc(e.title)}</span>${e.place ? `<span class="muted small">📍 ${esc(e.place)}</span>` : ''}</span>
+      ${e.cal ? `<span class="fe-cal">${esc(e.cal)}</span>` : ''}
+    </li>`).join('')}</ul>`;
 }

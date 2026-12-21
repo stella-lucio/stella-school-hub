@@ -11,7 +11,8 @@ import { isSchoolDay } from './neis.js';
  *                    place, pickup, supplies:['바이올린'], ... }]
  *   - supplies:   { 'YYYYMMDD': { items: [{ id, name, source }], checked: { [key]: true } } }
  *   - deadlines:  [{ id, title, due:'YYYYMMDD', done, sourceApp }]
- *   - feeds:      { meals, calendar, timetable, weather: { days, air } }
+ *   - feeds:      { meals, calendar, timetable, weather: { days, air }, familyCalendar }
+ *                 familyCalendar: { 'YYYYMMDD': [{ title, allDay, time, end, place, cal }] } (가족 Google 캘린더)
  */
 /** 준비물 체크 키. Firestore 필드 경로에 점(.)을 쓸 수 없어 밑줄로 바꿉니다. */
 export const safeKey = (key) => String(key).replaceAll('.', '_');
@@ -54,6 +55,7 @@ export function buildDay(ymd, data) {
     weekday: w,
     schoolDay,
     events: calendar[ymd] || [],
+    family: feeds.familyCalendar?.[ymd] || [],
     note: calendarNotes[ymd] || '',
     dismissal,
     activities: todaysActivities,
@@ -101,6 +103,9 @@ export function buildBriefing(ymd, data, role = 'parent') {
     const route = routeLine(today);
     if (route) lines.push(route);
     if (today.supplies.length) lines.push(`준비물: ${today.supplies.map((s) => s.name).join(', ')}`);
+    if (!kid && today.family?.length) {
+      lines.push(`가족 일정: ${today.family.slice(0, 3).map((e) => (e.allDay ? e.title : `${e.time} ${e.title}`)).join(', ')}`);
+    }
     if (!kid && today.dueSoon.length) {
       lines.push(`마감: ${today.dueSoon.map((d) => `${d.title}(${d.dday === 0 ? '오늘' : `D-${d.dday}`})`).join(', ')}`);
     }
