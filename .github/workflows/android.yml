@@ -19,17 +19,20 @@ on:
         required: true
         default: '0.1.0'
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: npm
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 21
@@ -86,3 +89,20 @@ jobs:
             android/app/build/outputs/bundle/release/*.aab
             android/app/build/outputs/apk/release/*.apk
           retention-days: 14
+
+      # 폰 브라우저에서 바로 받을 수 있도록 Releases 페이지에 APK와 AAB를 올립니다.
+      - name: Releases에 올리기
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v${{ inputs.versionName }}-${{ inputs.versionCode }}"
+          NAME="school-hub-${{ inputs.versionName }}-${{ inputs.versionCode }}"
+          cp android/app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/$NAME.apk"
+          cp android/app/build/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/$NAME.aab"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$RUNNER_TEMP/$NAME.apk" "$RUNNER_TEMP/$NAME.aab" --clobber
+          else
+            gh release create "$TAG" "$RUNNER_TEMP/$NAME.apk" "$RUNNER_TEMP/$NAME.aab" \
+              --title "학교생활 허브 ${{ inputs.versionName }} (${{ inputs.versionCode }})" \
+              --notes "폰에 직접 설치: $NAME.apk / Play 업로드: $NAME.aab" --prerelease
+          fi
