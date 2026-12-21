@@ -57,7 +57,7 @@ jobs:
           printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
           npx cap sync android
 
-      - name: 서명된 App Bundle 빌드
+      - name: 서명된 App Bundle·APK 빌드
         env:
           KEYSTORE_BASE64: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.UPLOAD_KEYSTORE_PASSWORD }}
@@ -71,7 +71,7 @@ jobs:
             || { echo "서명 키를 열 수 없습니다. UPLOAD_KEYSTORE_BASE64, UPLOAD_KEYSTORE_PASSWORD, UPLOAD_KEY_ALIAS Secret을 확인해 주세요."; exit 1; }
           sed -i "s/versionCode [0-9]*/versionCode ${{ inputs.versionCode }}/; s/versionName \"[^\"]*\"/versionName \"${{ inputs.versionName }}\"/" app/build.gradle
           chmod +x gradlew
-          ./gradlew bundleRelease \
+          ./gradlew bundleRelease assembleRelease \
             -Pandroid.injected.signing.store.file="$RUNNER_TEMP/upload.jks" \
             -Pandroid.injected.signing.store.password="$KEYSTORE_PASSWORD" \
             -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
@@ -81,5 +81,8 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: school-hub-${{ inputs.versionName }}-${{ inputs.versionCode }}
-          path: android/app/build/outputs/bundle/release/*.aab
+          # .aab는 Play 업로드용, .apk는 폰에 직접 설치해 보는 용도입니다.
+          path: |
+            android/app/build/outputs/bundle/release/*.aab
+            android/app/build/outputs/apk/release/*.apk
           retention-days: 14
