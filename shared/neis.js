@@ -67,6 +67,16 @@ export function parseMeals(rows) {
 }
 
 const OFF_DAY_TYPES = ['휴업일', '공휴일'];
+const HOLIDAY_NAMES = /(신정|설날|삼일절|3[·.]?1절|어린이날|부처님\s?오신\s?날|석가탄신일|현충일|광복절|추석|개천절|한글날|성탄절|크리스마스|대체\s?공휴일|임시\s?공휴일|선거일)/;
+
+// 양력 고정 공휴일 (MMDD). 음력 공휴일·대체공휴일은 나이스 학사일정의 '공휴일'로 판단합니다.
+const SOLAR_HOLIDAYS = ['0101', '0301', '0505', '0606', '0815', '1003', '1009', '1225'];
+
+/** 공휴일인지: 양력 고정 공휴일 또는 학사일정에 공휴일로 표시된 날 */
+export function isHoliday(ymd, calendar) {
+  if (SOLAR_HOLIDAYS.includes(ymd.slice(4))) return true;
+  return (calendar?.[ymd] || []).some((e) => e.holiday);
+}
 
 /** 학사일정 행 → { 'YYYYMMDD': [{ name, offDay, grades }] } */
 export function parseCalendar(rows) {
@@ -78,9 +88,12 @@ export function parseCalendar(rows) {
     const keys = ['ONE_GRADE_EVENT_YN', 'TW_GRADE_EVENT_YN', 'THREE_GRADE_EVENT_YN',
       'FR_GRADE_EVENT_YN', 'FIV_GRADE_EVENT_YN', 'SIX_GRADE_EVENT_YN'];
     keys.forEach((k, i) => { if (r[k] === 'Y') grades.push(i + 1); });
+    const kind = (r.SBTR_DD_SC_NM || '').trim();
     const entry = {
       name,
-      offDay: OFF_DAY_TYPES.includes((r.SBTR_DD_SC_NM || '').trim()) || /방학|휴업|개교기념일/.test(name),
+      offDay: OFF_DAY_TYPES.includes(kind) || /방학|휴업|개교기념일/.test(name),
+      // 공휴일: 학원도 쉬는 날 (방학·재량휴업일과 구분)
+      holiday: kind === '공휴일' || HOLIDAY_NAMES.test(name),
       grades,
     };
     (out[r.AA_YMD] ||= []).push(entry);

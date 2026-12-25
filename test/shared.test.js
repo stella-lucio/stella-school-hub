@@ -58,7 +58,8 @@ describe('neis', () => {
       { AA_YMD: '20270303', EVENT_NM: '재량휴업일', SBTR_DD_SC_NM: '휴업일' },
       { AA_YMD: '20270306', EVENT_NM: '토요휴업일', SBTR_DD_SC_NM: '휴업일' },
     ]);
-    expect(cal['20270302'][0]).toEqual({ name: '입학식', offDay: false, grades: [1] });
+    expect(cal['20270302'][0]).toEqual({ name: '입학식', offDay: false, holiday: false, grades: [1] });
+    expect(cal['20270303'][0].holiday).toBe(false); // 재량휴업일은 공휴일 아님
     expect(cal['20270303'][0].offDay).toBe(true);
     expect(cal['20270306']).toBeUndefined();
     expect(isSchoolDay('20270302', cal, weekday)).toBe(true);
@@ -157,5 +158,55 @@ describe('day model & briefing', () => {
     expect(parent.body).toContain('마감: 현장체험학습 동의서(D-2)');
     expect(child.body).not.toContain('마감');
     expect(child.title).toContain('서윤');
+  });
+});
+
+describe('학원·방과후 반복 설정', () => {
+  const base = {
+    settings: {},
+    feeds: {
+      calendar: {
+        20270301: [{ name: '삼일절', offDay: true, holiday: true, grades: [] }],
+        20270210: [{ name: '겨울방학', offDay: true, holiday: false, grades: [] }],
+        20270505: [{ name: '어린이날', offDay: true, holiday: true, grades: [] }],
+      },
+    },
+  };
+  const names = (ymd, activities) => buildDay(ymd, { ...base, activities }).activities.map((a) => `${a.start} ${a.name}`);
+
+  it('요일마다 다른 시간을 쓴다', () => {
+    const acts = [{ id: 'm', kind: 'academy', name: '수학', schedule: { 1: { start: '15:00', end: '16:00' }, 3: { start: '16:30', end: '17:30' } } }];
+    expect(names('20270308', acts)).toEqual(['15:00 수학']); // 월
+    expect(names('20270310', acts)).toEqual(['16:30 수학']); // 수
+    expect(names('20270309', acts)).toEqual([]); // 화
+  });
+
+  it('기간 밖에서는 빠진다', () => {
+    const acts = [{ id: 'a', kind: 'afterschool', name: '방과후 과학', schedule: { 2: { start: '14:00', end: '14:40' } }, startDate: '20270309', endDate: '20270525' }];
+    expect(names('20270302', acts)).toEqual([]); // 시작 전 화요일
+    expect(names('20270309', acts)).toEqual(['14:00 방과후 과학']);
+    expect(names('20270525', acts)).toEqual(['14:00 방과후 과학']); // 마지막 날 포함
+    expect(names('20270601', acts)).toEqual([]);
+  });
+
+  it('학원은 공휴일에 쉬고, 방학에는 한다. 쉬지 않게도 할 수 있다', () => {
+    const acts = [
+      { id: 'e', kind: 'academy', name: '영어', schedule: { 1: { start: '16:00', end: '17:00' }, 3: { start: '16:00', end: '17:00' } } },
+      { id: 'p', kind: 'academy', name: '피아노', skipHolidays: false, schedule: { 1: { start: '17:00', end: '17:40' } } },
+    ];
+    expect(names('20270301', acts)).toEqual(['17:00 피아노']); // 삼일절(월)
+    expect(names('20270210', acts)).toEqual(['16:00 영어']); // 방학 중 수요일
+    expect(names('20270505', acts)).toEqual([]); // 어린이날(수)
+  });
+
+  it('양력 고정 공휴일은 학사일정이 없어도 쉰다', () => {
+    const acts = [{ id: 'e', kind: 'academy', name: '영어', schedule: { 3: { start: '16:00', end: '17:00' } } }];
+    expect(names('20271006', acts)).toEqual(['16:00 영어']); // 평범한 수요일
+    expect(buildDay('20270303', { settings: {}, feeds: {}, activities: acts }).activities).toHaveLength(1);
+    expect(buildDay('20261225', { settings: {}, feeds: {}, activities: [{ ...acts[0], schedule: { 5: { start: '16:00', end: '17:00' } } }] }).activities).toHaveLength(0); // 성탄절(금)
+  });
+
+  it('예전 형식(days + start)도 그대로 동작한다', () => {
+    expect(names('20270308', [{ id: 'o', kind: 'academy', name: '태권도', days: [1, 3], start: '17:00', end: '18:00' }])).toEqual(['17:00 태권도']);
   });
 });

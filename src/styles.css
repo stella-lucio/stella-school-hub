@@ -348,3 +348,18 @@ main, .card { min-width: 0; overflow-wrap: anywhere; }
 .today-banner { display: flex; align-items: center; gap: 10px; padding: 12px 14px; margin-bottom: 12px; border-radius: 14px; background: #eef3ff; color: var(--ink); text-decoration: none; font-weight: 600; }
 .today-banner b { color: var(--primary); }
 .today-banner span:last-child { margin-left: auto; color: var(--primary); }
+
+/* 학원 반복 설정 */
+.act-sched { font-weight: 600; }
+.activity.ended { opacity: 0.6; }
+.tag.off { background: #94a3b8; }
+.tag.soon { background: #f59e0b; }
+.per-day { display: flex; flex-direction: column; gap: 6px; }
+.per-day-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto minmax(0, 1fr); gap: 6px; align-items: center; }
+.per-day-row b { text-align: center; color: var(--primary); }
+.per-day-row input { min-width: 0; }
+fieldset.period { border: 0; padding: 0; margin: 0; }
+fieldset.period legend { font-size: 0.85rem; margin-bottom: 4px; padding: 0; }
+details.card > summary { cursor: pointer; font-weight: 700; }
+
+[hidden] { display: none !important; }

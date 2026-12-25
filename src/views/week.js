@@ -10,8 +10,9 @@ let offsetWeeks = 0;
 export function renderWeek(root, { store, rerender }) {
   const base = addDays(mondayOf(today()), offsetWeeks * 7);
   const data = toDayData(store.state);
-  const days = [0, 1, 2, 3, 4, 5].map((i) => buildDay(addDays(base, i), data))
-    .filter((d) => d.weekday !== 6 || d.activities.length);
+  // 월~금은 항상, 토·일은 수업이 있을 때만 보여 줍니다.
+  const days = [0, 1, 2, 3, 4, 5, 6].map((i) => buildDay(addDays(base, i), data))
+    .filter((d) => (d.weekday !== 6 && d.weekday !== 0) || d.activities.length);
   const todayYmd = today();
 
   root.innerHTML = `

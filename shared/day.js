@@ -2,30 +2,63 @@
 // '오늘' 카드, 서윤이 모드, 아침·저녁 알림이 모두 이 함수 하나로 같은 내용을 봅니다.
 
 import { addDays, diffDays, toMinutes, weekday } from './date.js';
-import { isSchoolDay } from './neis.js';
+import { isHoliday, isSchoolDay } from './neis.js';
+
+/**
+ * 활동의 요일별 시간표. 예전 형식(days + start/end)도 같은 모양으로 바꿔 줍니다.
+ * @returns {Record<number, { start: string, end: string }>}  0=일 … 6=토
+ */
+export function activitySchedule(a) {
+  if (a.schedule && Object.keys(a.schedule).length) return a.schedule;
+  const out = {};
+  for (const d of a.days || []) out[d] = { start: a.start || '', end: a.end || '' };
+  return out;
+}
+
+/**
+ * 그날 활동이 있으면 { start, end }, 없으면 null.
+ * - 요일별 시간(schedule), 기간(startDate~endDate)
+ * - 방과후: 학교 쉬는 날(방학·휴업일·공휴일) 없음
+ * - 학원: 공휴일엔 쉼(skipHolidays가 false면 그대로)
+ */
+export function activitySlot(a, ymd, w, { schoolDay, holiday }) {
+  const slot = activitySchedule(a)[w];
+  if (!slot) return null;
+  if (a.startDate && ymd < a.startDate) return null;
+  if (a.endDate && ymd > a.endDate) return null;
+  if (a.kind !== 'academy' && !schoolDay) return null;
+  if (a.kind === 'academy' && holiday && a.skipHolidays !== false) return null;
+  return slot;
+}
+
+/** 준비물 체크 키. Firestore 필드 경로에 점(.)을 쓸 수 없어 밑줄로 바꿉니다. */
+export const safeKey = (key) => String(key).replaceAll('.', '_');
 
 /**
  * @param {string} ymd 'YYYYMMDD'
  * @param {object} data { settings, activities, supplies, deadlines, feeds, calendarNotes }
- *   - activities: [{ id, kind: 'afterschool'|'academy', name, days:[1..5], start:'HH:MM', end:'HH:MM',
+ *   - activities: [{ id, kind: 'afterschool'|'academy', name,
+ *                    schedule: { 1: { start:'HH:MM', end:'HH:MM' }, 3: {...} },  (예전 형식: days + start/end)
+ *                    startDate?, endDate? ('YYYYMMDD'), skipHolidays? (학원, 기본 true),
  *                    place, pickup, supplies:['바이올린'], ... }]
  *   - supplies:   { 'YYYYMMDD': { items: [{ id, name, source }], checked: { [key]: true } } }
  *   - deadlines:  [{ id, title, due:'YYYYMMDD', done, sourceApp }]
  *   - feeds:      { meals, calendar, timetable, weather: { days, air }, familyCalendar }
  *                 familyCalendar: { 'YYYYMMDD': [{ title, allDay, time, end, place, cal }] } (가족 Google 캘린더)
  */
-/** 준비물 체크 키. Firestore 필드 경로에 점(.)을 쓸 수 없어 밑줄로 바꿉니다. */
-export const safeKey = (key) => String(key).replaceAll('.', '_');
-
 export function buildDay(ymd, data) {
   const { settings = {}, activities = [], supplies = {}, deadlines = [], feeds = {}, calendarNotes = {} } = data;
   const calendar = feeds.calendar || {};
   const schoolDay = isSchoolDay(ymd, calendar, weekday);
   const w = weekday(ymd);
 
+  const holiday = isHoliday(ymd, calendar);
   const todaysActivities = activities
-    .filter((a) => (a.days || []).includes(w))
-    .filter((a) => schoolDay || a.kind === 'academy') // 휴업일엔 방과후 없음, 학원은 그대로
+    .map((a) => {
+      const slot = activitySlot(a, ymd, w, { schoolDay, holiday });
+      return slot ? { ...a, start: slot.start, end: slot.end } : null;
+    })
+    .filter(Boolean)
     .sort((a, b) => (toMinutes(a.start) ?? 0) - (toMinutes(b.start) ?? 0));
 
   const dismissal = schoolDay ? settings.dismissal?.[w] || null : null;

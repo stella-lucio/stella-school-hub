@@ -72,7 +72,9 @@ function demoData() {
     activities: [
       { id: 'violin', kind: 'afterschool', name: '바이올린', days: [1, 3], start: '14:00', end: '14:40', place: '음악실', pickup: '엄마', supplies: ['바이올린', '악보'] },
       { id: 'dance', kind: 'afterschool', name: '방송댄스', days: [2, 4], start: '14:40', end: '15:20', place: '강당', pickup: '', supplies: ['운동화'] },
-      { id: 'english', kind: 'academy', name: '영어학원', days: [1, 2, 3, 4, 5], start: '16:00', end: '17:00', place: '해피영어', shuttle: true, phone: '02-000-0000', fee: 280000, payDay: 25, pickup: '셔틀', supplies: [] },
+      { id: 'english', kind: 'academy', name: '영어학원', schedule: { 1: { start: '16:00', end: '17:00' }, 3: { start: '16:00', end: '17:00' }, 5: { start: '16:30', end: '17:30' } }, place: '해피영어', shuttle: true, phone: '02-000-0000', fee: 280000, payDay: 25, pickup: '셔틀', supplies: [] },
+      { id: 'math', kind: 'academy', name: '사고력 수학', schedule: { 2: { start: '15:30', end: '16:20' }, 4: { start: '16:00', end: '16:50' } }, startDate: addDays(mon, 0), endDate: addDays(mon, 84), place: '수지 수학교실', fee: 180000, payDay: 10, pickup: '아빠', supplies: ['수학 교재'] },
+      { id: 'swim', kind: 'academy', name: '겨울 수영 특강', schedule: { 6: { start: '10:00', end: '11:00' } }, startDate: addDays(mon, -70), endDate: addDays(mon, -10), place: '수지체육공원', supplies: ['수영복', '수경'] },
     ],
     supplies: {
       [base]: { items: [{ id: 's1', name: '색연필', source: '하이클래스' }], checked: {} },
